@@ -239,8 +239,7 @@ python3 -m py_compile lib/impresso_langident_systems.py lib/newspaper_statistics
 make help
 ```
 
-On macOS, run Make commands through `remake` or `gmake`, while keeping examples
-written as `make` in documentation.
+Use GNU Make for the commands below.
 
 If dependency setup changed, also check the project environment:
 
@@ -249,10 +248,12 @@ pipenv run python --version
 pipenv run python -m py_compile lib/impresso_langident_systems.py lib/newspaper_statistics.py lib/impresso_ensemble_lid.py
 ```
 
-Run the test suite with a small sample:
+Run the offline suite and record the test count in the release checklist.
 
 ```bash
-remake test
+pipenv sync --dev
+pipenv run python -m pip check
+pipenv run make test
 ```
 
 If you have valid S3 credentials and intentionally want runtime verification,
@@ -539,7 +540,7 @@ python3.11 -mpipenv shell
 make help
 ```
 
-On macOS, use `remake help` or `gmake help`.
+Use GNU Make on macOS.
 
 If the release changed environment assumptions, update:
 
@@ -626,8 +627,8 @@ corrected.
 - [ ] Updated `AGENTS.md` or config samples if needed
 - [ ] Decided whether `RUN_VERSION_LANGIDENT` must change
 - [ ] Verified Python syntax
-- [ ] Verified `make help` with GNU Make, `remake`, or `gmake`
-- [ ] Ran `remake test` to verify basic functionality
+- [ ] Verified `make help` with GNU Make
+- [ ] Ran `make test` and recorded the number of passing tests
 - [ ] Wrote `RELEASE_NOTES_<tag>.md` before tagging
 - [ ] Committed release notes on the release branch
 - [ ] Opened PR and resolved it manually in GitHub

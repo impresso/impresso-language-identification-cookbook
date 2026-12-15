@@ -43,6 +43,8 @@ out.txt
 transform.jq
 sample.jsonl
 test*
+!/tests/
+!/tests/*.py
 # Local dev directories / symlinks
 .vscode/
 AUTO-INTEGRATION.md

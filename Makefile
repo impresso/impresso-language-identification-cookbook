@@ -39,6 +39,7 @@ endif
 help::
 	@echo "Usage: make <target>"
 	@echo "Targets:"
+	@echo "  test                  # Run offline tests (requires development dependencies)"
 	@echo "  setup                 # Prepare the local directories"
 	@echo "  collection            # Call make all for each newspaper found in the file $(NEWSPAPERS_TO_PROCESS_FILE)"
 	@echo "  all                   # Resync the data from the S3 bucket to the local directory and process all years of a single newspaper"
@@ -142,3 +143,8 @@ help::
 	@echo "  htop -u ${USER}                            # Monitor system resources"
 	@echo "  iostat -x 5                                # Monitor I/O performance"
 	@echo ""
+
+.PHONY: test
+test: export TEST_MAKE := $(MAKE)
+test:
+	$(PYTHON) -m pytest -q tests

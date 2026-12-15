@@ -4,10 +4,12 @@ url = "https://pypi.org/simple"
 verify_ssl = true
 
 [dev-packages]
+pytest = ">=8,<10"
 
 [packages]
 python-dotenv = "*"
-boto3 = "==1.35.95"
+boto3 = "==1.43.117"
+botocore = "==1.43.117"
 urllib3 = ">=2.7.0"
 langid = "*"
 langdetect = "*"
@@ -19,7 +21,7 @@ jsonschema = ">=4.17.0,<5"
 types-jsonschema = "*"
 huggingface-hub ="*"
 impresso-cookbook = {file = "cookbook/lib", editable = true}
-impresso-pipelines = {git = "https://github.com/impresso/impresso-pipelines.git", ref = "main", extras = ["langident","ocrqa"]}
+impresso-pipelines = {git = "https://github.com/impresso/impresso-pipelines.git", ref = "20945d80cd3867f08fa14c42e229d8c726dc40ba", extras = ["langident","ocrqa"]}
 aws2 = "*"
 
 [requires]
