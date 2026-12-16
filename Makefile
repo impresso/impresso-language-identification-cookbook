@@ -30,6 +30,15 @@ endif
 # Load local config if it exists (ignore silently if it does not exists)
 -include $(CONFIG_LOCAL_MAKE)
 
+# Restrict linear algebra / OpenMP libraries to a single thread per worker
+# to avoid thread oversubscription during parallel runs.
+export OMP_NUM_THREADS ?= 1
+export OPENBLAS_NUM_THREADS ?= 1
+export MKL_NUM_THREADS ?= 1
+export BLIS_NUM_THREADS ?= 1
+export VECLIB_MAXIMUM_THREADS ?= 1
+export NUMEXPR_NUM_THREADS ?= 1
+
 
 # Now we can use the logging function to show the current logging level
   $(call log.info, LOGGING_LEVEL)
