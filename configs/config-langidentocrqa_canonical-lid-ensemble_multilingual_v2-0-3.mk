@@ -7,6 +7,7 @@ CANONICAL_INPUT_KIND ?= auto
 # requires setup if active
 LANGIDENT_LOCAL_FILES_ONLY_OPTION ?= --local-files-only
 NEWSPAPER_JOBS ?= 4
+PARALLEL_DELAY ?= 10
 
 # Default canonical bucket for production canonical data.
 # Override with S3_BUCKET_CANONICAL=111-canonical-staging for staging radio tests.
