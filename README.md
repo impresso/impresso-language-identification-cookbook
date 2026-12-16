@@ -66,20 +66,25 @@ brew install git git-lfs make coreutils parallel jq
 ```sh
 git clone --recursive https://github.com/impresso/impresso-language-identification-cookbook.git
 cd impresso-language-identification-cookbook
-python3.11 -mpip install pipenv
-PIPENV_VENV_IN_PROJECT=enabled python3.11 -mpipenv install
-python3.11 -mpipenv shell
+make setup-venv-uv
+make check-python-env
+```
+
+To regenerate `uv.lock` and `requirements.txt` after editing `pyproject.toml`:
+
+```sh
+make update-pip-requirements-file
 ```
 
 ### Offline tests
 
-Install the locked development dependencies and run the repository tests
-with GNU Make. The tests use temporary files and simulated S3 responses.
+Install the locked development dependencies with `uv` and run the repository
+tests with GNU Make. The tests use temporary files and simulated S3 responses.
 They require no credentials or model downloads.
 
 ```sh
-pipenv sync --dev
-pipenv run make test
+uv sync
+make test
 ```
 
 ### Configuration
@@ -439,9 +444,9 @@ to check the endpoint on a disposable test prefix before processing a year.
 
 ```sh
 git submodule update --init --recursive
-pipenv sync
-pipenv run python -m pip check
-pipenv run python -m impresso_cookbook.manage_s3_wip ready --help
+make sync-venv-uv
+make check-python-env
+.venv/bin/python -m impresso_cookbook.manage_s3_wip ready --help
 ```
 
 Each output has an S3 `.wip` marker. Stage 1 locks a year of predictions.
