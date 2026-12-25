@@ -227,7 +227,7 @@ The pipeline uses several language identification systems, each with different s
   [https://fasttext.cc/docs/en/language-identification.html](https://fasttext.cc/docs/en/language-identification.html)
 - **`impresso_ft`** - Custom FastText model trained specifically on ~2000 historical newspaper content items from the Impresso collection where original language metadata differed from other LID predictions (recognizes exactly `fr/de/lb/en/it`)
 - **`impresso_langident_pipeline`** - Impresso-specific pipeline that combines multiple approaches, from the impresso-pipelines package
-- **`lingua`** - Rule-based language detector using n-gram frequency statistics (supports 75 languages including Luxembourgish):  
+- **`lingua`** - Rule-based language detector using n-gram frequency statistics (supports 75 languages, but not Luxembourgish, which it mostly labels as German):  
   [https://github.com/pemistahl/lingua-py](https://github.com/pemistahl/lingua-py)
 
 ### Why Multiple Systems?
@@ -312,9 +312,16 @@ The Ensemble stage makes final language decisions by combining:
 
 **Decision rules**:
 
-- If the overall support for the original language is below 75%, we ignore it
-  completely. Otherwise, the original language is treated the same way as any
-  other LID system.
+- If the overall support for the original language is not above 75%, we ignore it
+  completely. Otherwise, it only counts as a vote for image captions
+  (`--image-captions`), and as a fallback for items without predictions
+  (`--orig-lg-fallback`). Both options are off by default.
+
+- If no LID system made a prediction, typically because the text is too short, we
+  choose the dominant language of the newspaper. Decision code:
+  `dominant-by-lowvote`. With `--orig-lg-fallback`, we choose the original
+  language instead if its support is at least 75% for that language too. Decision
+  code: `voting`, with the original language as the only vote.
 
 - If all LID systems agree unequivocally, we choose this language. In practice,
   this rule only applies to the languages `de`, `fr`, `en` and `it` due to the
