@@ -49,6 +49,7 @@ help::
 	@echo "Usage: make <target>"
 	@echo "Targets:"
 	@echo "  test                  # Run offline tests (requires development dependencies)"
+	@echo "  evaluate              # Compare the final decisions of a run with the labeled items"
 	@echo "  setup                 # Prepare the local directories"
 	@echo "  collection            # Call make all for each newspaper found in the file $(NEWSPAPERS_TO_PROCESS_FILE)"
 	@echo "  all                   # Resync the data from the S3 bucket to the local directory and process all years of a single newspaper"
@@ -157,3 +158,26 @@ help::
 test: export TEST_MAKE := $(MAKE)
 test:
 	$(PYTHON) -m pytest -q tests
+
+
+# USER-VARIABLE: EVALUATE_GROUND_TRUTH
+# JSONL file with manually labeled content items (properties id and gold_lg)
+EVALUATE_GROUND_TRUTH ?= test/ground-truth/all.jsonl
+
+# USER-VARIABLE: EVALUATE_RUN_PATH
+# S3 prefix or local directory with the ensemble output to evaluate. Defaults to all
+# newspapers of the configured run.
+EVALUATE_RUN_PATH ?= s3://$(S3_BUCKET_LANGIDENT)/$(PROCESS_LABEL_LANGIDENT)/$(RUN_ID_LANGIDENT)
+
+# USER-VARIABLE: EVALUATE_OPTIONS
+# Further options, e.g. --json scores.json --errors errors.tsv
+EVALUATE_OPTIONS ?=
+
+# TARGET: evaluate
+#: Compare the final language decisions of a run with the labeled items (read-only)
+.PHONY: evaluate
+evaluate:
+	$(PYTHON) lib/impresso_lid_eval.py \
+		--ground-truth $(EVALUATE_GROUND_TRUTH) \
+		--run $(EVALUATE_RUN_PATH) \
+		$(EVALUATE_OPTIONS)

@@ -368,6 +368,25 @@ To aggregate diagnostics across all newspapers:
 make aggregate-langident
 ```
 
+## Evaluation
+
+Compare the final decisions of a run with the manually labeled content items in
+`test/ground-truth/all.jsonl`:
+
+```sh
+make evaluate CFG=configs/config-langidentocrqa_canonical-lid-ensemble_multilingual_v2-0-2.mk
+
+# Evaluate another run or a local directory, and save the scores and the wrong items
+make evaluate EVALUATE_RUN_PATH=s3://BUCKET/langident/RUN_ID \
+    EVALUATE_OPTIONS="--json scores.json --errors errors.tsv"
+```
+
+The target only reads the run. It reports accuracy, precision, recall and F1 per
+language, and the most frequent errors. Labeled items that are not in the run are
+counted separately and do not affect the scores. Almost all labels are German,
+French or Luxembourgish, mostly from newspapers from Luxembourg, so the scores say
+little about other languages and collections.
+
 ## Parallelization
 
 The cookbook provides sophisticated parallelization options for efficient processing:
