@@ -57,6 +57,7 @@ def _ensemble():
     )
     ensemble.ts = "2026-10-31T00:00:00Z"
     ensemble.image_captions = True
+    ensemble.orig_lg_fallback = False
     ensemble.git_describe = "test"
     ensemble.threshold_confidence_orig_lg = 0.75
     ensemble.newspaper_stats = {"overall_orig_lg_support": 0.1, "dominant_language": "fr"}
