@@ -71,7 +71,7 @@ import re
 import sys
 import time
 from collections import Counter
-from typing import Dict, List, Optional, Iterable, Set, Union, Tuple
+from typing import Any, Callable, Dict, List, Optional, Iterable, Set, Union, Tuple
 
 
 import fasttext
@@ -372,6 +372,19 @@ class ImpressoLanguageIdentifierSystems(object):
         )
         sys.exit(7)
 
+    def _load_required_model(self, lid_system: str, load: Callable[[], Any]) -> Any:
+        """Load the model of a requested LID system or abort processing.
+
+        Without this, a missing model (e.g. a Git LFS pointer instead of the model
+        file) would silently remove a vote from all content items.
+        """
+        try:
+            model = load()
+        except Exception as e:
+            self._abort_for_required_pipeline(lid_system, f"initialization failed: {e}")
+        log.info("Successfully loaded %s model for %s", lid_system, self.infile)
+        return model
+
     def _ensure_local_files_only_supported(
         self, pipeline_name: str, pipeline_class
     ) -> None:
@@ -429,45 +442,24 @@ class ImpressoLanguageIdentifierSystems(object):
         log.info("Initializing LID models for input file: %s", self.infile)
 
         if "langid" in self.lids:
-            try:
-                models["langid"] = langid.LanguageIdentifier.from_modelstring(
+            models["langid"] = self._load_required_model(
+                "langid",
+                lambda: langid.LanguageIdentifier.from_modelstring(
                     langid.model, norm_probs=True
-                )
-                log.info("Successfully loaded langid model for %s", self.infile)
-            except Exception as e:
-                log.error("Failed to load langid model for %s: %s", self.infile, e)
+                ),
+            )
 
-        if "impresso_ft" in self.lids:
-            if self.impresso_ft:
-                try:
-                    models["impresso_ft"] = fasttext.load_model(self.impresso_ft)
-                    log.info(
-                        "Successfully loaded impresso_ft model for %s", self.infile
-                    )
-                except Exception as e:
-                    log.error(
-                        "Failed to load impresso_ft model for %s: %s",
-                        self.infile,
-                        e,
-                    )
-            else:
-                log.warning(
-                    "Model path not provided for impresso_ft when processing %s",
-                    self.infile,
-                )
-
-        if "wp_ft" in self.lids:
-            if self.wp_ft:
-                try:
-                    models["wp_ft"] = fasttext.load_model(self.wp_ft)
-                    log.info("Successfully loaded wp_ft model for %s", self.infile)
-                except Exception as e:
-                    log.error("Failed to load wp_ft model for %s: %s", self.infile, e)
-            else:
-                log.warning(
-                    "Model path not provided for wp_ft when processing %s",
-                    self.infile,
-                )
+        for lid_system, model_path in (
+            ("impresso_ft", self.impresso_ft),
+            ("wp_ft", self.wp_ft),
+        ):
+            if lid_system not in self.lids:
+                continue
+            if not model_path:
+                self._abort_for_required_pipeline(lid_system, "no model path provided")
+            models[lid_system] = self._load_required_model(
+                lid_system, lambda path=model_path: fasttext.load_model(path)
+            )
 
         if "impresso_langident_pipeline" in self.lids:
             if not self._can_initialize_impresso_langident_pipeline():
@@ -502,15 +494,12 @@ class ImpressoLanguageIdentifierSystems(object):
 
         if "lingua" in self.lids:
             if not LINGUA_AVAILABLE:
-                log.warning("lingua package not available for %s", self.infile)
-            else:
-                try:
-                    models["lingua"] = (
-                        LanguageDetectorBuilder.from_all_languages().build()
-                    )
-                    log.info("Successfully loaded lingua model for %s", self.infile)
-                except Exception as e:
-                    log.error("Failed to load lingua model for %s: %s", self.infile, e)
+                self._abort_for_required_pipeline(
+                    "lingua", "missing dependency lingua-language-detector"
+                )
+            models["lingua"] = self._load_required_model(
+                "lingua", lambda: LanguageDetectorBuilder.from_all_languages().build()
+            )
 
         for lid_system in self.lids:
             if lid_system not in {
@@ -521,11 +510,7 @@ class ImpressoLanguageIdentifierSystems(object):
                 "impresso_langident_pipeline",
                 "lingua",
             }:
-                log.warning(
-                    "Unknown LID system %s when processing %s",
-                    lid_system,
-                    self.infile,
-                )
+                self._abort_for_required_pipeline(lid_system, "unknown LID system")
 
         return models
 
@@ -1364,6 +1349,7 @@ class ImpressoLanguageIdentifierSystems(object):
 
         :return: Dictionary mapping content item IDs to content item objects
         :rtype: Dict[str, dict]
+        :raises RuntimeError: If no input file exists or any of them is unreadable
         """
         # First load content item metadata from issue file
         content_item_metadata = self._load_content_item_metadata()
@@ -1390,8 +1376,9 @@ class ImpressoLanguageIdentifierSystems(object):
             )
 
             if not input_files:
-                log.warning("No files found matching S3 prefix: %s", self.infile)
-                return content_items
+                raise RuntimeError(
+                    f"No canonical input files found for S3 prefix: {self.infile}"
+                )
         else:
             # Single file or local file
             input_files = [self.infile]
@@ -1409,11 +1396,12 @@ class ImpressoLanguageIdentifierSystems(object):
             else:
                 transport_params = {}
 
+            line_number = 0
             try:
                 with smart_open.open(
                     input_file, transport_params=transport_params, encoding="utf-8"
                 ) as reader:
-                    for line in reader:
+                    for line_number, line in enumerate(reader, start=1):
                         if not line.strip():
                             continue
 
@@ -1449,8 +1437,11 @@ class ImpressoLanguageIdentifierSystems(object):
                                 }
 
             except Exception as e:
-                log.error("Error processing canonical file %s: %s", input_file, e)
-                continue
+                # Skipping the file would publish an incomplete year as complete
+                raise RuntimeError(
+                    f"Cannot process canonical file {input_file} (last line read:"
+                    f" {line_number}): {e}"
+                ) from e
 
         if self.image_captions:
             self._add_image_captions(content_items, content_item_metadata)
