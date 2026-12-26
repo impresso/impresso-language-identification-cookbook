@@ -240,6 +240,11 @@ def fasttext_lid(
     return result
 
 
+# Commit tagged v1.0.0 in impresso-project/language-identifier. A commit hash, unlike
+# a tag, is also found in caches that were filled from another revision name.
+LANGIDENT_REVISION = "48df7e6221b225a5e1bafbfc0a555119c9cce866"
+
+
 class ImpressoLanguageIdentifierSystems(object):
     """Apply multiple language identification systems to content items.
 
@@ -265,7 +270,7 @@ class ImpressoLanguageIdentifierSystems(object):
         ocrqa_repo: str = None,
         ocrqa_version: str = "main",
         langident_repo: str = None,
-        langident_revision: str = None,
+        langident_revision: str = LANGIDENT_REVISION,
         local_files_only: bool = False,
         canonical_input_kind: str = "pages",
         image_captions: bool = False,
@@ -401,7 +406,7 @@ class ImpressoLanguageIdentifierSystems(object):
     def _langident_pipeline_kwargs(self) -> dict:
         """Build constructor kwargs for the impresso langident pipeline.
 
-        Without a revision, the pipeline loads the newest model on the main branch.
+        Without a revision, the pipeline would load the newest model on main.
         """
         kwargs = {}
         if self.langident_repo is not None:
@@ -1726,11 +1731,11 @@ def main():
     parser.add_argument(
         "--langident-revision",
         type=str,
-        default=None,
+        default=LANGIDENT_REVISION,
         help=(
             "Repository revision (branch, tag, or commit hash) of the"
-            " impresso_langident_pipeline model. If not specified, the newest model"
-            " on the main branch is used"
+            " impresso_langident_pipeline model. With 'main', the newest published"
+            " model is used (default: %(default)s, i.e. v1.0.0)"
         ),
     )
     parser.add_argument(

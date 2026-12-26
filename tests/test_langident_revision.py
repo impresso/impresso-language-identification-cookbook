@@ -1,6 +1,12 @@
 """The model revision must reach LangIdentPipeline, not only the cache warm-up."""
 
-from lib.impresso_langident_systems import ImpressoLanguageIdentifierSystems
+import inspect
+import re
+
+from lib.impresso_langident_systems import (
+    LANGIDENT_REVISION,
+    ImpressoLanguageIdentifierSystems,
+)
 
 
 def kwargs(**attributes):
@@ -21,5 +27,11 @@ def test_revision_is_passed_to_the_pipeline():
     }
 
 
-def test_defaults_of_the_pipeline_are_kept():
+def test_nothing_is_passed_without_values():
     assert kwargs() == {}
+
+
+def test_model_is_pinned_by_default():
+    parameters = inspect.signature(ImpressoLanguageIdentifierSystems).parameters
+    assert parameters["langident_revision"].default == LANGIDENT_REVISION
+    assert re.fullmatch(r"[0-9a-f]{40}", LANGIDENT_REVISION)
