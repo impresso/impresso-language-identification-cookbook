@@ -85,6 +85,30 @@ FILTER = r"""
 
 project = jq.compile(FILTER)
 
+# ISO 639 code for texts whose language could not be determined
+UNDETERMINED = "und"
+
+
+def read_verified_rare_languages(filename: str) -> List[Dict[str, Any]]:
+    """Read the newspapers and years in which a rare language is genuine.
+
+    :param str filename: JSON list of objects with ``lg``, ``newspaper``,
+        ``first_year`` and ``last_year`` (inclusive).
+    :return: The checked entries.
+    :raises ValueError: If an entry is malformed.
+    """
+    with open(filename, encoding="utf-8") as f:
+        entries = json.load(f)
+    fields = {"lg": str, "newspaper": str, "first_year": int, "last_year": int}
+    for entry in entries:
+        if (
+            set(entry) != set(fields)
+            or any(type(entry[k]) is not t for k, t in fields.items())
+            or entry["first_year"] > entry["last_year"]
+        ):
+            raise ValueError(f"Malformed entry in {filename}: {entry}")
+    return entries
+
 
 class LidPrediction(TypedDict):
     lang: str
@@ -160,6 +184,8 @@ class ImpressoLanguageIdentifierEnsemble:
         dominant_language_threshold: Optional[float] = None,
         exclude_lb: Optional[Set[str]] = None,
         image_captions: bool = False,
+        regular_languages: Optional[Set[str]] = None,
+        verified_rare_languages: Optional[List[Dict[str, Any]]] = None,
     ) -> None:
 
         self.git_describe: str = git_describe
@@ -186,6 +212,10 @@ class ImpressoLanguageIdentifierEnsemble:
         self.dominant_language_threshold: float = dominant_language_threshold or 0.90
         self.exclude_lb: Set[str] = set(exclude_lb or [])
         self.image_captions: bool = image_captions
+        self.regular_languages: Set[str] = set(regular_languages or [])
+        self.verified_rare_languages: List[Dict[str, Any]] = (
+            verified_rare_languages or []
+        )
 
         self.schema: Optional[Dict[str, Any]] = None
         self.schema_validator: Optional[Draft6Validator] = None
@@ -577,7 +607,8 @@ class ImpressoLanguageIdentifierEnsemble:
         for c in self.next_content_item():
             log.info("Processing %s", c["id"])
             try:
-                transformed = project.input(self.decide_lg(c)).first()
+                decided = self.replace_unverified_language(self.decide_lg(c))
+                transformed = project.input(decided).first()
                 self.results.append(transformed)
             except Exception as e:
                 log.error(
@@ -587,6 +618,41 @@ class ImpressoLanguageIdentifierEnsemble:
                     str(e),
                 )
                 raise
+
+    def replace_unverified_language(self, content_item: Dict[str, Any]) -> Dict[str, Any]:
+        """Set the final language to ``und`` if it is rare and not verified.
+
+        Rare languages are mostly wrong decisions on garbled text, lists and tables.
+        They are kept only for newspapers and years where they were checked. The rule
+        comes after the decision, so it never leads to another language; the
+        predictions and votes of the item show the replaced one. Without regular
+        languages, nothing changes.
+
+        :param Dict[str, Any] content_item: Content item with the final decision.
+        :return: The same content item.
+        :rtype: Dict[str, Any]
+        """
+        lang = content_item.get("lg")
+        if not self.regular_languages or not lang or lang in self.regular_languages:
+            return content_item
+        for entry in self.verified_rare_languages:
+            if (
+                entry["lg"] == lang
+                and entry["newspaper"] == content_item["newspaper"]
+                and entry["first_year"]
+                <= int(content_item["year"])
+                <= entry["last_year"]
+            ):
+                return content_item
+        log.info(
+            "Content item %s: Rare language %s is not verified, set to %s",
+            content_item["id"],
+            lang,
+            UNDETERMINED,
+        )
+        self.stats["lg_replaced"][lang] += 1
+        content_item["lg"] = UNDETERMINED
+        return content_item
 
     def decide_lg(self, content_item: Dict[str, Any]) -> Dict[str, Any]:
         """Return a dict with decision information for a content item.
@@ -1132,7 +1198,26 @@ def main() -> None:
         ),
     )
 
+    parser.add_argument(
+        "--regular-languages",
+        nargs="+",
+        default=None,
+        metavar="L",
+        help=(
+            "Languages that are always kept as final decision. Any other language is"
+            " replaced by 'und', unless it is verified for the newspaper and year"
+            " (default: keep all languages)"
+        ),
+    )
+    parser.add_argument(
+        "--verified-rare-languages",
+        metavar="FILE",
+        help="JSON file with newspapers and years in which a rare language is genuine",
+    )
+
     arguments = parser.parse_args()
+    if arguments.verified_rare_languages and not arguments.regular_languages:
+        parser.error("--verified-rare-languages requires --regular-languages")
 
     setup_logging(arguments.log_level, arguments.log_file, logger=log)
 
@@ -1157,6 +1242,12 @@ def main() -> None:
             dominant_language_threshold=arguments.dominant_language_threshold,
             exclude_lb=set(arguments.exclude_lb),
             image_captions=arguments.image_captions,
+            regular_languages=arguments.regular_languages,
+            verified_rare_languages=(
+                read_verified_rare_languages(arguments.verified_rare_languages)
+                if arguments.verified_rare_languages
+                else None
+            ),
         )
         ensemble.run()
     except Exception as e:
