@@ -479,6 +479,22 @@ or `LANGIDENT_FORCE_UPLOAD_STAGE3_OPTION` to `--force-overwrite` allows replacin
 the S3 output. This preserves ownership checks and does not force Make to
 rebuild an up-to-date local target.
 
+## Undetermined Language
+
+Rare languages in the final output are mostly wrong decisions on garbled text, lists and
+tables. With `--regular-languages`, the ensemble replaces every other language by `und`
+(ISO 639: undetermined). `--verified-rare-languages` names a JSON file with the newspapers and
+years in which a rare language is genuine and is kept, for example Hungarian in `LLE` 1957.
+
+The step comes after the decision and never leads to another language. This differs from
+`--admissible-languages`, which ignores votes, so that another language is chosen. The
+replaced language remains visible in `systems`; the diagnostics count it in `lg_replaced`.
+
+Both options are off by default and set in
+`configs/config-langidentocrqa_canonical-lid-ensemble_multilingual_v2-0-5.mk`, with the list in
+`configs/verified_rare_languages.json`. The list is based on the run v2-0-2. A new genuine case
+becomes `und` until it is added, so check `lg_replaced` after new newspapers were processed.
+
 ## Language Identification from Canonical Pages
 
 When we compute the language identification from canonical pages, we use the same
