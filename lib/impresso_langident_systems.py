@@ -245,6 +245,40 @@ def fasttext_lid(
 LANGIDENT_REVISION = "48df7e6221b225a5e1bafbfc0a555119c9cce866"
 
 
+def get_content_item_id(item: dict) -> Optional[str]:
+    """Return the content item ID: ``ci_id`` (Impresso 2 schemas) or ``id``.
+
+    :param dict item: Rebuilt content item or metadata from an issue file
+    :return: The ID, or None if the item has none
+    """
+    return item.get("ci_id") or item.get("id")
+
+
+def original_language(item: dict) -> Optional[str]:
+    """Return the language given by the data provider.
+
+    Consolidated items keep it in ``lg_original``, also if it is unknown (None).
+    Their ``lg`` is the result of an earlier language identification.
+
+    :param dict item: Rebuilt content item or metadata from an issue file
+    :return: Language code, or None if unknown
+    """
+    return item["lg_original"] if "lg_original" in item else item.get("lg")
+
+
+def normalize_rebuilt_item(item: dict) -> dict:
+    """Set ``id`` and ``lg`` of a rebuilt item of any schema version.
+
+    :param dict item: Content item as read from a rebuilt file
+    :return: The item with its ID in ``id`` and the original language in ``lg``
+    :raises ValueError: If the item has no ID
+    """
+    item_id = get_content_item_id(item)
+    if not item_id:
+        raise ValueError(f"Rebuilt item without ci_id or id. Fields: {sorted(item)}")
+    return {**item, "id": item_id, "lg": original_language(item)}
+
+
 class ImpressoLanguageIdentifierSystems(object):
     """Apply multiple language identification systems to content items.
 
@@ -1349,16 +1383,16 @@ class ImpressoLanguageIdentifierSystems(object):
                     for content_item in issue_data["i"]:
                         if "m" in content_item:
                             metadata = content_item["m"]
-                            content_item_id = metadata.get("id")
-                            if content_item_id:
-                                orig_lg = metadata.get("lg")
+                            item_id = get_content_item_id(metadata)
+                            if item_id:
+                                orig_lg = original_language(metadata)
                                 log.debug(
                                     "Read orig_lg from issue metadata: "
                                     "content_item_id=%s orig_lg=%s",
-                                    content_item_id,
+                                    item_id,
                                     orig_lg,
                                 )
-                                content_item_metadata[content_item_id] = {
+                                content_item_metadata[item_id] = {
                                     "orig_lg": orig_lg,
                                     "tp": metadata.get("tp", "article"),
                                     "title": metadata.get("t"),
@@ -1528,7 +1562,7 @@ class ImpressoLanguageIdentifierSystems(object):
             ) as reader:
                 for line in reader:
                     if line.strip():
-                        yield json.loads(line)
+                        yield normalize_rebuilt_item(json.loads(line))
 
 
 def main():
