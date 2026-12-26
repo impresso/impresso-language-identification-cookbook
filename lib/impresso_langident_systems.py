@@ -240,6 +240,11 @@ def fasttext_lid(
     return result
 
 
+# Commit tagged v1.0.0 in impresso-project/language-identifier. A commit hash, unlike
+# a tag, is also found in caches that were filled from another revision name.
+LANGIDENT_REVISION = "48df7e6221b225a5e1bafbfc0a555119c9cce866"
+
+
 class ImpressoLanguageIdentifierSystems(object):
     """Apply multiple language identification systems to content items.
 
@@ -264,6 +269,8 @@ class ImpressoLanguageIdentifierSystems(object):
         ocrqa: bool = False,
         ocrqa_repo: str = None,
         ocrqa_version: str = "main",
+        langident_repo: str = None,
+        langident_revision: str = LANGIDENT_REVISION,
         local_files_only: bool = False,
         canonical_input_kind: str = "pages",
         image_captions: bool = False,
@@ -280,6 +287,8 @@ class ImpressoLanguageIdentifierSystems(object):
         self.ocrqa: bool = ocrqa
         self.ocrqa_repo: str = ocrqa_repo
         self.ocrqa_version: str = ocrqa_version
+        self.langident_repo: str = langident_repo
+        self.langident_revision: str = langident_revision
         self.local_files_only: bool = local_files_only
         self.canonical_input_kind: str = canonical_input_kind
         self.image_captions: bool = image_captions
@@ -395,8 +404,15 @@ class ImpressoLanguageIdentifierSystems(object):
             )
 
     def _langident_pipeline_kwargs(self) -> dict:
-        """Build constructor kwargs for the impresso langident pipeline."""
+        """Build constructor kwargs for the impresso langident pipeline.
+
+        Without a revision, the pipeline would load the newest model on main.
+        """
         kwargs = {}
+        if self.langident_repo is not None:
+            kwargs["repo_id"] = self.langident_repo
+        if self.langident_revision is not None:
+            kwargs["revision"] = self.langident_revision
         if self.local_files_only:
             kwargs["local_files_only"] = True
         return kwargs
@@ -1704,6 +1720,25 @@ def main():
         ),
     )
     parser.add_argument(
+        "--langident-repo",
+        type=str,
+        default=None,
+        help=(
+            "Hugging Face repository ID of the impresso_langident_pipeline model. If"
+            " not specified, uses the default repository from LangIdentPipeline"
+        ),
+    )
+    parser.add_argument(
+        "--langident-revision",
+        type=str,
+        default=LANGIDENT_REVISION,
+        help=(
+            "Repository revision (branch, tag, or commit hash) of the"
+            " impresso_langident_pipeline model. With 'main', the newest published"
+            " model is used (default: %(default)s, i.e. v1.0.0)"
+        ),
+    )
+    parser.add_argument(
         "--local-files-only",
         action="store_true",
         help=(
@@ -1750,6 +1785,8 @@ def main():
             ocrqa=arguments.ocrqa,
             ocrqa_repo=arguments.ocrqa_repo,
             ocrqa_version=arguments.ocrqa_version,
+            langident_repo=arguments.langident_repo,
+            langident_revision=arguments.langident_revision,
             local_files_only=arguments.local_files_only,
             canonical_input_kind=arguments.canonical_input_kind,
             image_captions=arguments.image_captions,
